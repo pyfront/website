@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: pyfront-website
+    runtime: python
+    buildCommand: uv sync --frozen --no-install-project && uv run --no-sync pyfront setup --all --project --yes
+    startCommand: uv run --no-sync uvicorn app:app --host 0.0.0.0 --port $PORT

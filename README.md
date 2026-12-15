@@ -37,3 +37,9 @@ python -m venv .venv
 # Or serve the production ASGI app directly with Uvicorn
 & ".\.venv\Scripts\uvicorn.exe" app:app --host 127.0.0.1 --port 8000
 ```
+
+## Render Deployment
+
+- **Python version:** pinned to `3.11` via [.python-version](.python-version) (`requires-python = ">=3.11,<3.14"` in [pyproject.toml](pyproject.toml)).
+- **Build Command:** `uv sync --frozen --no-install-project && uv run --no-sync pyfront setup --all --project --yes`
+- **Start Command:** `uv run --no-sync uvicorn app:app --host 0.0.0.0 --port $PORT`
