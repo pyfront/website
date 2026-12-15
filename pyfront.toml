@@ -1,0 +1,18 @@
+[app]
+name = "pyfront-website"
+title = "PyFront — Python-Native Frontend Framework"
+client_entry = "client/main.py"
+
+[runtime]
+python = "3.14"
+engine = "pyodide"
+version = "314.0.8"
+snapshot_cache = true
+cdn_fallback = false
+three = true
+
+[client]
+dependencies = []
+
+[server]
+dependencies = []

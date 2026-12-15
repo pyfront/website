@@ -1,0 +1,17 @@
+.venv/
+.pyfront/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secret and credential files (preserve .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*credentials*.json
+*secret*.json
