@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import math
 import mimetypes
 import platform
@@ -21,9 +22,13 @@ from pyfront.browser_runtime.assets import (
 from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from ssr import normalize_ssr_path, render_route_html
+
 _ROOT_DIR = Path(__file__).resolve().parent
 _LOCAL_PYODIDE_DIR = _ROOT_DIR / ".pyfront" / "runtime" / "pyodide" / PYODIDE_VERSION
 _LOCAL_THREE_DIR = _ROOT_DIR / ".pyfront" / "runtime" / "three" / THREE_VERSION
+_LAZY_RUNTIME_PATH = _ROOT_DIR / "client" / "assets" / "lazy_runtime.js"
+_SW_PATH = _ROOT_DIR / "client" / "assets" / "sw.js"
 _STREAM_CHUNK_BYTES = 65536
 
 
@@ -34,8 +39,132 @@ def _iter_file_chunks(path: Path) -> Iterator[bytes]:
             yield chunk
 
 
+def _patch_main_js(raw_bytes: bytes) -> bytes:
+    """Adapt bridge/main.js in memory for non-blocking SSR + lazy singleton startup."""
+    src = raw_bytes.decode("utf-8")
+    replacements = [
+        (
+            'function setLifecycle(next, detail = "") {\n  state.lifecycle = next;',
+            'let workerStartCount = 0;\n'
+            'let _startPromise = null;\n'
+            'function setLifecycle(next, detail = "") {\n'
+            '  state.lifecycle = next;\n'
+            '  window.dispatchEvent(new CustomEvent("pyfront:lifecycle", { detail: { state: next, detail: detail || "" } }));',
+        ),
+        (
+            'function renderLoadingShell(cfg, detail = "") {\n  const root = document.getElementById("pf-root");',
+            'function renderLoadingShell(cfg, detail = "") {\n'
+            '  if (window.__PYFRONT_LAZY_MODE__) {\n'
+            '    return;\n'
+            '  }\n'
+            '  const root = document.getElementById("pf-root");',
+        ),
+        (
+            'function renderFailureShell(message) {\n  state.lifecycle = "failed";\n  state.mounted = false;',
+            'function renderFailureShell(message) {\n'
+            '  if (window.__PYFRONT_LAZY_MODE__) {\n'
+            '    _startPromise = null;\n'
+            '    if (state.worker) {\n'
+            '      state.worker.terminate();\n'
+            '      state.worker = null;\n'
+            '    }\n'
+            '    setLifecycle("failed", message);\n'
+            '    return;\n'
+            '  }\n'
+            '  state.lifecycle = "failed";\n'
+            '  state.mounted = false;',
+        ),
+        (
+            '    const worker = new Worker("/_pyfront/bridge/worker.js", { type: "module" });',
+            '    workerStartCount += 1;\n'
+            '    const worker = new Worker("/_pyfront/bridge/worker.js", { type: "module" });',
+        ),
+        (
+            '      root.innerHTML = "";\n      root.appendChild(buildDomNode(op.root));\n      state.mounted = true;',
+            '      const savedX = window.scrollX || 0;\n'
+            '      const savedY = window.scrollY || 0;\n'
+            '      root.removeAttribute("data-pf-ssr");\n'
+            '      root.innerHTML = "";\n'
+            '      root.appendChild(buildDomNode(op.root));\n'
+            '      state.mounted = true;\n'
+            '      if (savedX || savedY) {\n'
+            '        window.scrollTo({ left: savedX, top: savedY, behavior: "auto" });\n'
+            '      }',
+        ),
+        (
+            '        flushPendingOps();\n        setLifecycle("ready");',
+            '        flushPendingOps();\n'
+            '        setLifecycle("ready");\n'
+            '        if (window.__PYFRONT_LAZY_MODE__) {\n'
+            '          const curPath = `${window.location.pathname}${window.location.search}`;\n'
+            '          if (curPath !== boot.path) {\n'
+            '            worker.postMessage({ type: "popstate", path: curPath });\n'
+            '          }\n'
+            '        }',
+        ),
+        (
+            '  retry: () => startRuntime(false),',
+            '  isMounted: () => Boolean(state.mounted),\n'
+            '  hasWorker: () => Boolean(state.worker),\n'
+            '  get workerStartCount() { return workerStartCount; },\n'
+            '  ensureStarted: () => {\n'
+            '    if (state.mounted || state.worker) return _startPromise || Promise.resolve();\n'
+            '    if (!_startPromise) {\n'
+            '      _startPromise = startRuntime(false).catch((err) => { _startPromise = null; throw err; });\n'
+            '    }\n'
+            '    return _startPromise;\n'
+            '  },\n'
+            '  retry: () => {\n'
+            '    if (state.mounted) return Promise.resolve();\n'
+            '    if (_startPromise && state.lifecycle !== "failed") return _startPromise;\n'
+            '    _startPromise = null;\n'
+            '    return window.__PYFRONT_RUNTIME__.ensureStarted();\n'
+            '  },',
+        ),
+        (
+            '};\n\nvoid startRuntime();',
+            '};\n\nif (!window.__PYFRONT_LAZY_MODE__) {\n  void startRuntime();\n}',
+        ),
+    ]
+    for old, new in replacements:
+        count = src.count(old)
+        if count != 1:
+            raise RuntimeError(f"Expected 1 occurrence of main.js hook ({old[:48]!r}), found {count}")
+        src = src.replace(old, new, 1)
+    return src.encode("utf-8")
+
+
+def _patch_worker_js(raw_bytes: bytes) -> bytes:
+    """Ensure aborted Emscripten/Pyodide WASM promises report clean worker failure instead of hanging."""
+    src = raw_bytes.decode("utf-8")
+    target = (
+        'function postStatus(state, detail = "") {\n'
+        '  self.postMessage({ type: "lifecycle", state, detail });\n'
+        "}"
+    )
+    replacement = (
+        'let _workerBootFailed = false;\n'
+        'function postStatus(state, detail = "") {\n'
+        '  if (state === "failed") _workerBootFailed = true;\n'
+        '  self.postMessage({ type: "lifecycle", state, detail });\n'
+        "}\n"
+        'self.addEventListener("unhandledrejection", (ev) => {\n'
+        "  if (!pyBootstrap && !_workerBootFailed) {\n"
+        "    ev.preventDefault();\n"
+        "    const r = ev.reason;\n"
+        '    const msg = r instanceof Error ? r.message : String(r || "WebAssembly runtime failed to load.");\n'
+        '    postStatus("failed", msg);\n'
+        "  }\n"
+        "});"
+    )
+    count = src.count(target)
+    if count != 1:
+        raise RuntimeError(f"Expected 1 occurrence of worker.js postStatus hook, found {count}")
+    return src.replace(target, replacement, 1).encode("utf-8")
+
+
 class WebsiteApp(pf.App):
-    """Subclass pf.App for root icons, icon link tags, and streamed Pyodide assets."""
+    """Subclass pf.App for instant SSR shell, lazy runtime loading, icons, and streamed assets."""
 
     def build_asgi(self, *, session_store: pf.SessionStore | None = None):
         starlette_app = super().build_asgi(session_store=session_store)
@@ -44,6 +173,42 @@ class WebsiteApp(pf.App):
         icon_path = brand_dir / "pyfront-icon-1x1.png"
         favicon_bytes = ico_path.read_bytes() if ico_path.is_file() else None
         apple_icon_bytes = icon_path.read_bytes() if icon_path.is_file() else None
+        lazy_js_bytes = _LAZY_RUNTIME_PATH.read_bytes() if _LAZY_RUNTIME_PATH.is_file() else b""
+        sw_js_bytes = _SW_PATH.read_bytes() if _SW_PATH.is_file() else b""
+        patched_main_cache: list[bytes | None] = [None]
+        patched_worker_cache: list[bytes | None] = [None]
+
+        theme_css_vars = ";".join(
+            f"{k}:{v}" for k, v in (self.theme.tokens or {}).items() if str(k).startswith("--")
+        )
+        safe_theme_style = html.escape(theme_css_vars, quote=True)
+        head_extra = (
+            '    <link rel="icon" href="/favicon.ico" sizes="any">\n'
+            '    <link rel="apple-touch-icon" href="/apple-touch-icon.png">\n'
+            '    <style>'
+            'html,body,[data-testid="docs-sidebar"],[data-testid="docs-toc-aside"]{scrollbar-width:none;-ms-overflow-style:none}'
+            'html::-webkit-scrollbar,body::-webkit-scrollbar,[data-testid="docs-sidebar"]::-webkit-scrollbar,[data-testid="docs-toc-aside"]::-webkit-scrollbar{display:none;width:0;height:0}'
+            '@media (max-width:1099px){'
+            '#pf-root[data-pf-ssr="1"] [data-testid="app-header"] nav,'
+            '#pf-root[data-pf-ssr="1"] [data-testid="app-header"] .pf-row>.pf-show{display:none!important}'
+            '#pf-root[data-pf-ssr="1"] [data-testid="docs-workspace"] .pf-show>div{display:flex!important;flex-direction:column!important;gap:24px!important}'
+            '#pf-root[data-pf-ssr="1"] [data-testid="docs-sidebar"],'
+            '#pf-root[data-pf-ssr="1"] [data-testid="docs-toc-aside"]{display:none!important}'
+            '}'
+            '@media (max-width:767px){'
+            '#pf-root[data-pf-ssr="1"] .pf-grid{grid-template-columns:minmax(0,1fr)!important}'
+            '#pf-root[data-pf-ssr="1"] pre,'
+            '#pf-root[data-pf-ssr="1"] .pf-table-wrap,'
+            '#pf-root[data-pf-ssr="1"] .pf-svg-wrap{max-width:100%!important;overflow-x:auto!important}'
+            '}'
+            '</style>\n'
+            "  </head>"
+        )
+        eager_preload = f'    <link rel="modulepreload" href="/_pyfront/pyodide/{PYODIDE_VERSION}/pyodide.mjs">\n'
+        loading_title_meta = '    <meta name="pf-loading-title" content="PyFront">\n'
+        loading_msg_meta = (
+            '    <meta name="pf-loading-message" content="Initializing Pyodide WebAssembly runtime...">\n'
+        )
 
         async def serve_favicon(_request: Any) -> Response:
             if favicon_bytes is None:
@@ -65,6 +230,42 @@ class WebsiteApp(pf.App):
                 media_type="image/png",
                 headers={
                     "Cache-Control": "public, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        async def serve_lazy_runtime(_request: Any) -> Response:
+            data = _LAZY_RUNTIME_PATH.read_bytes() if _LAZY_RUNTIME_PATH.is_file() else lazy_js_bytes
+            return Response(
+                data,
+                media_type="application/javascript; charset=utf-8",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        async def serve_service_worker(_request: Any) -> Response:
+            data = _SW_PATH.read_bytes() if _SW_PATH.is_file() else sw_js_bytes
+            return Response(
+                data,
+                media_type="application/javascript; charset=utf-8",
+                headers={
+                    "Cache-Control": "no-cache",
+                    "Service-Worker-Allowed": "/",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        async def serve_ssr_fragment(request: Any) -> Response:
+            clean_path = normalize_ssr_path(str(request.query_params.get("path", "/")))
+            if clean_path.startswith("/_pyfront/"):
+                return Response("Not Found", status_code=404)
+            rendered = render_route_html(clean_path)
+            return JSONResponse(
+                {"path": clean_path, "html": rendered},
+                headers={
+                    "Cache-Control": "no-cache",
                     "X-Content-Type-Options": "nosniff",
                 },
             )
@@ -119,28 +320,81 @@ class WebsiteApp(pf.App):
             if getattr(r, "path", None) in ("/", "/{path:path}") and route_name == "page_shell":
                 orig_ep = r.endpoint
 
-                async def _shell_with_icons(request: Any, _orig: Any = orig_ep) -> Response:
+                async def _non_blocking_shell(request: Any, _orig: Any = orig_ep) -> Response:
                     resp = await _orig(request)
-                    if isinstance(resp, HTMLResponse):
-                        body = bytes(resp.body).decode("utf-8")
-                        icons_html = (
-                            '    <link rel="icon" href="/favicon.ico" sizes="any">\n'
-                            '    <link rel="apple-touch-icon" href="/apple-touch-icon.png">\n'
-                            '    <style>html,body,[data-testid="docs-sidebar"],[data-testid="docs-toc-aside"]{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar,[data-testid="docs-sidebar"]::-webkit-scrollbar,[data-testid="docs-toc-aside"]::-webkit-scrollbar{display:none;width:0;height:0}</style>\n'
-                            "  </head>"
+                    if not isinstance(resp, HTMLResponse):
+                        return resp
+                    body = bytes(resp.body).decode("utf-8")
+                    if safe_theme_style:
+                        body = body.replace(
+                            '<html lang="en" data-pf-theme="dark">',
+                            f'<html lang="en" data-pf-theme="dark" style="{safe_theme_style}">',
+                            1,
                         )
-                        if "</head>" in body and 'href="/favicon.ico"' not in body:
-                            body = body.replace("</head>", icons_html, 1)
-                            hdrs = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
-                            return HTMLResponse(body, status_code=resp.status_code, headers=hdrs)
+                    body = (
+                        body.replace(eager_preload, "", 1)
+                        .replace(loading_title_meta, "", 1)
+                        .replace(loading_msg_meta, "", 1)
+                    )
+                    if "</head>" in body and 'href="/favicon.ico"' not in body:
+                        body = body.replace("</head>", head_extra, 1)
+
+                    rendered_html = render_route_html(request.url.path)
+                    loader_start = body.find('<div id="pf-root">')
+                    loader_end = body.find('<script type="module" src="/_pyfront/bridge/main.js"></script>')
+                    if loader_start != -1 and loader_end != -1:
+                        body = (
+                            body[:loader_start]
+                            + f'<div id="pf-root" data-pf-ssr="1">{rendered_html}</div>\n    '
+                            + '<script type="module" src="/_pyfront/lazy_runtime.js"></script>'
+                            + body[loader_end + len('<script type="module" src="/_pyfront/bridge/main.js"></script>') :]
+                        )
+
+                    hdrs = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+                    return HTMLResponse(body, status_code=resp.status_code, headers=hdrs)
+
+                starlette_app.router.routes[idx] = Route(
+                    r.path, _non_blocking_shell, methods=["GET"], name="page_shell"
+                )
+            elif route_name == "serve_bridge":
+                orig_bridge = r.endpoint
+
+                async def _serve_bridge_lazy(request: Any, _orig: Any = orig_bridge) -> Response:
+                    resp = await _orig(request)
+                    name = str(request.path_params.get("name", ""))
+                    if name == "main.js" and resp.status_code == 200:
+                        if patched_main_cache[0] is None:
+                            patched_main_cache[0] = _patch_main_js(bytes(resp.body))
+                        hdrs = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+                        return Response(
+                            content=patched_main_cache[0],
+                            status_code=200,
+                            media_type="application/javascript; charset=utf-8",
+                            headers=hdrs,
+                        )
+                    if name == "worker.js" and resp.status_code == 200:
+                        if patched_worker_cache[0] is None:
+                            patched_worker_cache[0] = _patch_worker_js(bytes(resp.body))
+                        hdrs = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+                        return Response(
+                            content=patched_worker_cache[0],
+                            status_code=200,
+                            media_type="application/javascript; charset=utf-8",
+                            headers=hdrs,
+                        )
                     return resp
 
-                starlette_app.router.routes[idx] = Route(r.path, _shell_with_icons, methods=["GET"], name="page_shell")
+                starlette_app.router.routes[idx] = Route(
+                    r.path, _serve_bridge_lazy, methods=["GET"], name="serve_bridge"
+                )
             elif route_name == "serve_pyodide":
                 starlette_app.router.routes[idx] = Route(
                     r.path, serve_pyodide_streamed, methods=["GET"], name="serve_pyodide"
                 )
 
+        starlette_app.router.routes.insert(0, Route("/sw.js", serve_service_worker, methods=["GET"]))
+        starlette_app.router.routes.insert(0, Route("/_pyfront/ssr", serve_ssr_fragment, methods=["GET"]))
+        starlette_app.router.routes.insert(0, Route("/_pyfront/lazy_runtime.js", serve_lazy_runtime, methods=["GET"]))
         starlette_app.router.routes.insert(0, Route("/apple-touch-icon.png", serve_apple_icon, methods=["GET"]))
         starlette_app.router.routes.insert(0, Route("/favicon.ico", serve_favicon, methods=["GET"]))
         return starlette_app
