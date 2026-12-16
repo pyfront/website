@@ -32,6 +32,7 @@ GETTING_STARTED_SECTIONS: list[dict[str, object]] = [
                     "Understanding where your code executes answers 90% of beginner questions about imports, secrets, and speed:",
                 ],
                 "diagram": {
+                    "id": "two-runtimes",
                     "title": "WHERE YOUR PYTHON CODE RUNS",
                     "content": (
                         "  BROWSER TAB (Pyodide 314.0.8 WASM Worker)    SERVER (Host CPython)\n"
@@ -253,6 +254,7 @@ GETTING_STARTED_SECTIONS: list[dict[str, object]] = [
                     ],
                 },
                 "diagram": {
+                    "id": "project-tree",
                     "title": "MODULAR PROJECT TREE (RECOMMENDED FOR MULTI-PAGE APPS)",
                     "content": (
                         "  my-site/\n"
@@ -406,6 +408,7 @@ GETTING_STARTED_SECTIONS: list[dict[str, object]] = [
                     "Instead of staring at a blank white screen while WebAssembly downloads, PyFront streams an immediate minimal HTML5 shell (`45.07 ms` measured first paint) displaying `#pf-shell-loader` while transitioning deterministically through four states:",
                 ],
                 "diagram": {
+                    "id": "boot-sequence",
                     "title": "COLD BOOT VS WARM SNAPSHOT & STEADY-STATE INTERACTION",
                     "content": (
                         "  GET /  --(45 ms)-->  HTML Shell (#pf-root + #pf-shell-loader)\n"

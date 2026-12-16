@@ -1,6 +1,6 @@
 [app]
 name = "pyfront-website"
-title = "PyFront — Python-Native Frontend Framework"
+title = "PyFront"
 client_entry = "client/main.py"
 
 [runtime]

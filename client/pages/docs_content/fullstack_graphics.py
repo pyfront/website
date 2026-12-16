@@ -32,6 +32,7 @@ FULLSTACK_GRAPHICS_SECTIONS: list[dict[str, object]] = [
                     "When a tab opens, PyFront negotiates a cryptographically random `session_id` and `session_token` (`secrets.token_urlsafe(32)`, compared using constant-time `hmac.compare_digest`). Every WebSocket handshake enforces strict `Origin` header validation and caps incoming frames at `1 MiB` by default:",
                 ],
                 "diagram": {
+                    "id": "rpc-architecture",
                     "title": "AUTHENTICATED WEBSOCKET RPC & SESSION PIPELINE",
                     "content": (
                         "  [Pyodide Worker UI]                  [CPython Uvicorn ASGI]\n"
@@ -196,6 +197,7 @@ FULLSTACK_GRAPHICS_SECTIONS: list[dict[str, object]] = [
                     "Large files never bloat JSON RPC frames: `pf.browser.files` transfers raw bytes over Transferable `ArrayBuffer` channels and uploads multipart payloads to `@app.upload`:",
                 ],
                 "diagram": {
+                    "id": "file-upload-flow",
                     "title": "BROWSER FILE PICKING, PREVIEW & @app.upload FLOW",
                     "content": (
                         "  [OS Picker / Drag & Drop] -> Main-thread BrowserFile handle\n"

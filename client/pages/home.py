@@ -224,8 +224,7 @@ def _chapter_01_statement() -> pf.VNode:
         "section",
         pf.CustomElement(
             "div",
-            MonoMeta("01 — STATEMENT", test_id="hero-marker"),
-            pf.CustomElement("div", top_row, style={"margin-top": SPACE[32]}),
+            top_row,
             actions_row,
             pf.CustomElement("div", PipelineLine(), style={"margin-top": SPACE[48]}),
             pf.CustomElement("div", bottom_meta, style={"margin-top": SPACE[32]}),
@@ -823,5 +822,5 @@ def home_page() -> pf.VNode:
         _chapter_07_dx(),
         _chapter_08_invitation(),
         route_path="/",
-        page_title="PyFront — Python, in the browser.",
+        page_title="PyFront",
     )

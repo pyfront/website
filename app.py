@@ -4,17 +4,150 @@ from __future__ import annotations
 
 import asyncio
 import math
+import mimetypes
 import platform
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pyfront as pf
+from pyfront.browser_runtime.assets import (
+    PYODIDE_VERSION,
+    THREE_VERSION,
+    resolve_pyodide_dir,
+)
+from starlette.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.routing import Route
 
-app = pf.App(
-    title="PyFront — Python, in the browser.",
+_ROOT_DIR = Path(__file__).resolve().parent
+_LOCAL_PYODIDE_DIR = _ROOT_DIR / ".pyfront" / "runtime" / "pyodide" / PYODIDE_VERSION
+_LOCAL_THREE_DIR = _ROOT_DIR / ".pyfront" / "runtime" / "three" / THREE_VERSION
+_STREAM_CHUNK_BYTES = 65536
+
+
+def _iter_file_chunks(path: Path) -> Iterator[bytes]:
+    """Stream static runtime asset bytes in fixed chunks."""
+    with path.open("rb") as fh:
+        while chunk := fh.read(_STREAM_CHUNK_BYTES):
+            yield chunk
+
+
+class WebsiteApp(pf.App):
+    """Subclass pf.App for root icons, icon link tags, and streamed Pyodide assets."""
+
+    def build_asgi(self, *, session_store: pf.SessionStore | None = None):
+        starlette_app = super().build_asgi(session_store=session_store)
+        brand_dir = _ROOT_DIR / "client" / "assets" / "brand"
+        ico_path = brand_dir / "favicon.ico"
+        icon_path = brand_dir / "pyfront-icon-1x1.png"
+        favicon_bytes = ico_path.read_bytes() if ico_path.is_file() else None
+        apple_icon_bytes = icon_path.read_bytes() if icon_path.is_file() else None
+
+        async def serve_favicon(_request: Any) -> Response:
+            if favicon_bytes is None:
+                return Response("Not Found", status_code=404)
+            return Response(
+                favicon_bytes,
+                media_type="image/x-icon",
+                headers={
+                    "Cache-Control": "public, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        async def serve_apple_icon(_request: Any) -> Response:
+            if apple_icon_bytes is None:
+                return Response("Not Found", status_code=404)
+            return Response(
+                apple_icon_bytes,
+                media_type="image/png",
+                headers={
+                    "Cache-Control": "public, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        configured_pyodide_dir = getattr(self, "pyodide_dir", None)
+
+        async def serve_pyodide_streamed(request: Any) -> Response:
+            pyodide_dir = resolve_pyodide_dir(configured_pyodide_dir)
+            if pyodide_dir is None:
+                return JSONResponse(
+                    {
+                        "error": f"Self-hosted Pyodide {PYODIDE_VERSION} assets not found.",
+                        "hint": (
+                            "Provide pyodide_dir=... or place assets under "
+                            ".pyfront/runtime/pyodide/314.0.8."
+                        ),
+                    },
+                    status_code=503,
+                )
+
+            rel_path = str(request.path_params.get("path", "")).strip("/")
+            if not rel_path or ".." in Path(rel_path).parts or "\\" in rel_path:
+                return Response("Not Found", status_code=404)
+
+            target = (pyodide_dir / rel_path).resolve()
+            if not target.is_relative_to(pyodide_dir) or not target.is_file():
+                return Response("Not Found", status_code=404)
+
+            if rel_path.endswith((".mjs", ".js")):
+                content_type = "application/javascript; charset=utf-8"
+            elif rel_path.endswith(".wasm"):
+                content_type = "application/wasm"
+            elif rel_path.endswith(".json"):
+                content_type = "application/json; charset=utf-8"
+            elif rel_path.endswith(".zip"):
+                content_type = "application/zip"
+            else:
+                mime, _ = mimetypes.guess_type(rel_path)
+                content_type = mime or "application/octet-stream"
+
+            return StreamingResponse(
+                _iter_file_chunks(target),
+                media_type=content_type,
+                headers={
+                    "Cache-Control": "public, max-age=31536000, immutable",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        for idx, r in enumerate(list(starlette_app.router.routes)):
+            route_name = getattr(r, "name", None)
+            if getattr(r, "path", None) in ("/", "/{path:path}") and route_name == "page_shell":
+                orig_ep = r.endpoint
+
+                async def _shell_with_icons(request: Any, _orig: Any = orig_ep) -> Response:
+                    resp = await _orig(request)
+                    if isinstance(resp, HTMLResponse):
+                        body = bytes(resp.body).decode("utf-8")
+                        icons_html = (
+                            '    <link rel="icon" href="/favicon.ico" sizes="any">\n'
+                            '    <link rel="apple-touch-icon" href="/apple-touch-icon.png">\n'
+                            '    <style>html,body,[data-testid="docs-sidebar"],[data-testid="docs-toc-aside"]{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar,[data-testid="docs-sidebar"]::-webkit-scrollbar,[data-testid="docs-toc-aside"]::-webkit-scrollbar{display:none;width:0;height:0}</style>\n'
+                            "  </head>"
+                        )
+                        if "</head>" in body and 'href="/favicon.ico"' not in body:
+                            body = body.replace("</head>", icons_html, 1)
+                            hdrs = {k: v for k, v in resp.headers.items() if k.lower() != "content-length"}
+                            return HTMLResponse(body, status_code=resp.status_code, headers=hdrs)
+                    return resp
+
+                starlette_app.router.routes[idx] = Route(r.path, _shell_with_icons, methods=["GET"], name="page_shell")
+            elif route_name == "serve_pyodide":
+                starlette_app.router.routes[idx] = Route(
+                    r.path, serve_pyodide_streamed, methods=["GET"], name="serve_pyodide"
+                )
+
+        starlette_app.router.routes.insert(0, Route("/apple-touch-icon.png", serve_apple_icon, methods=["GET"]))
+        starlette_app.router.routes.insert(0, Route("/favicon.ico", serve_favicon, methods=["GET"]))
+        return starlette_app
+
+
+app = WebsiteApp(
+    title="PyFront",
     theme=pf.Theme(
         mode="dark",
         tokens={
@@ -39,8 +172,11 @@ app = pf.App(
             "--pf-radius-lg": "0px",
         },
     ),
-    client_file=Path(__file__).parent / "client" / "main.py",
+    client_file=_ROOT_DIR / "client" / "main.py",
     client_entry_fn="home",
+    pyodide_dir=_LOCAL_PYODIDE_DIR if _LOCAL_PYODIDE_DIR.is_dir() else None,
+    three_dir=_LOCAL_THREE_DIR if _LOCAL_THREE_DIR.is_dir() else None,
+    assets_dir=_ROOT_DIR / "client" / "assets",
     loading_title="PyFront",
     loading_message="Initializing Pyodide WebAssembly runtime...",
     debug=False,

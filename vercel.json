@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "uv sync --frozen --no-install-project",
+  "buildCommand": "uv run --no-sync pyfront setup --all --project --yes",
+  "functions": {
+    "app.py": {
+      "includeFiles": "{.pyfront/**,client/**,pyfront.toml}"
+    }
+  }
+}

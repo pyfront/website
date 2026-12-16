@@ -43,14 +43,14 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
 )
 
 ROUTE_TITLES: dict[str, str] = {
-    "/": "PyFront — Python, in the browser.",
-    "/features": "Features — PyFront",
-    "/playground": "Playground — PyFront",
-    "/docs": "Documentation — PyFront",
-    "/examples": "Examples — PyFront",
-    "/showcase": "Showcase — PyFront",
-    "/roadmap": "Roadmap — PyFront",
-    "/community": "Community — PyFront",
+    "/": "PyFront",
+    "/features": "PyFront",
+    "/playground": "PyFront",
+    "/docs": "PyFront",
+    "/examples": "PyFront",
+    "/showcase": "PyFront",
+    "/roadmap": "PyFront",
+    "/community": "PyFront",
 }
 
 
@@ -216,7 +216,8 @@ def Header() -> pf.VNode:
             "top": "0",
             "z-index": "45",
             "width": "100%",
-            "background-color": "rgba(8, 8, 8, 0.88)" if scroll_y.value > 24 else COLORS["bg_void"],
+            "background-color": "rgba(8, 8, 8, 0.96)" if scroll_y.value > 24 else COLORS["bg_void"],
+            "backdrop-filter": "blur(12px)" if scroll_y.value > 24 else "none",
             "border-bottom": f"1px solid {COLORS['line_faint'] if scroll_y.value > 24 else 'rgba(255,255,255,0.04)'}",
             "transition": f"background-color {MOTION['fast']}, border-color {MOTION['fast']}",
         },
@@ -533,9 +534,12 @@ def AppLayout() -> pf.VNode:
             "min-height": "100vh",
             "display": "flex",
             "flex-direction": "column",
-            "overflow-x": "hidden",
+            "overflow-x": "clip",
         },
     )
+
+
+_last_route_path: list[str | None] = [None]
 
 
 def AppShell(
@@ -544,11 +548,19 @@ def AppShell(
     page_title: str | None = None,
 ) -> pf.VNode:
     """Synchronize page title and close mobile overlay when transitioning routes."""
-    pf.browser.document.set_title(page_title or ROUTE_TITLES.get(route_path, "PyFront"))
+    pf.browser.document.set_title("PyFront")
     if mobile_nav_open.peek():
         mobile_nav_open.set(False)
     if search_open.peek():
         search_open.set(False)
+
+    current_path = pf.browser.location.path
+    prev_path = _last_route_path[0]
+    _last_route_path[0] = current_path
+    if prev_path is not None and prev_path != current_path:
+        pf.browser.scroll_to(0, 0, behavior="auto")
+        scroll_y.set(0.0)
+        pf.on_mount(lambda: pf.browser.scroll_to(0, 0, behavior="auto"))
 
     return pf.CustomElement(
         "div",

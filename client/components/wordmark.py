@@ -1,26 +1,29 @@
-"""Single-color geometric front-edge mark (`▍`) and two-tone PyFront wordmark."""
+"""Official top-left geometric P logo mark paired with two-tone PyFront wordmark."""
 
 from __future__ import annotations
 
 import pyfront as pf
-from pyfront import svg as pf_svg
 
 from theme.tokens import COLORS, FONTS
 
 
-def front_mark_svg(size: int = 24, *, test_id: str | None = None) -> pf_svg.SVG:
-    """Single-color SVG mark built from simple front-edge bracket & bar geometry."""
-    return pf_svg.SVG(
-        pf_svg.Rect(3, 3, 5, 18, fill=COLORS["fg_primary"]),
-        pf_svg.Polygon(
-            points=((12, 3), (20, 3), (20, 12), (16, 12), (16, 7), (12, 7)),
-            fill="rgba(255, 255, 255, 0.55)",
-        ),
-        pf_svg.Rect(12, 16, 4, 5, fill=COLORS["fg_primary"]),
-        width=size,
-        height=size,
-        view_box="0 0 24 24",
-        aria_label="PyFront front-edge emblem",
+def front_mark_logo(size: int = 24, *, test_id: str | None = None) -> pf.VNode:
+    """Authentic transparent white P monogram served from `/assets/brand/pyfront-p.png`."""
+    width_px = max(16, round(size * (310 / 275)))
+    return pf.CustomElement(
+        "span",
+        props={"role": "img", "aria-label": "PyFront logo"},
+        style={
+            "display": "inline-block",
+            "width": f"{width_px}px",
+            "height": f"{size}px",
+            "background-image": "url('/assets/brand/pyfront-p.png')",
+            "background-size": "contain",
+            "background-repeat": "no-repeat",
+            "background-position": "center",
+            "flex-shrink": "0",
+            "pointer-events": "none",
+        },
         test_id=test_id,
     )
 
@@ -32,7 +35,7 @@ def Wordmark(
     show_version: bool = False,
     test_id: str | None = None,
 ) -> pf.VNode:
-    """PyFront two-tone wordmark: full-white 'Py' + 55% 'Front'."""
+    """PyFront header brand mark: authentic P logo + two-tone 'PyFront' wordmark."""
     word = pf.CustomElement(
         "span",
         pf.CustomElement("span", "Py", style={"color": COLORS["fg_primary"]}),
@@ -45,7 +48,7 @@ def Wordmark(
             "line-height": "1",
         },
     )
-    items: list[pf.VNode] = [front_mark_svg(mark_size), word]
+    items: list[pf.VNode] = [front_mark_logo(mark_size), word]
     if show_version:
         items.append(
             pf.CustomElement(

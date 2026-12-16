@@ -31,6 +31,7 @@ CORE_MODEL_SECTIONS: list[dict[str, object]] = [
                     "Think of a `VNode` as a pure Python blueprint rather than a DOM element. Because VNodes stay inside Worker memory until patched, creating and inspecting trees is effortless and safe from script injection:",
                 ],
                 "diagram": {
+                    "id": "vnode-pipeline",
                     "title": "PYTHON VNODE TO BROWSER DOM PIPELINE",
                     "content": (
                         "  @pf.component def Card(...) -> pf.VNode\n"
@@ -204,6 +205,7 @@ CORE_MODEL_SECTIONS: list[dict[str, object]] = [
                     "One simple rule prevents 95% of reactivity surprises for beginners and experienced devs alike:",
                 ],
                 "diagram": {
+                    "id": "signal-graph",
                     "title": "SURGICAL SIGNAL SUBSCRIPTION GRAPH",
                     "content": (
                         "  count = pf.state(0)\n"
@@ -388,6 +390,7 @@ CORE_MODEL_SECTIONS: list[dict[str, object]] = [
                     "Understanding both entry flows prevents broken links when deploying multi-page apps:",
                 ],
                 "diagram": {
+                    "id": "routing-flows",
                     "title": "INITIAL DEEP LINK VS IN-APP SPA TRANSITION",
                     "content": (
                         "  A) Direct URL / Browser Refresh (/docs/routing)\n"
@@ -510,6 +513,7 @@ CORE_MODEL_SECTIONS: list[dict[str, object]] = [
                     "Keep instant field feedback in browser Python while always re-checking rules inside your `@app.server` handler:",
                 ],
                 "diagram": {
+                    "id": "two-layer-validation",
                     "title": "CLIENT UX CHECK -> SERVER AUTHORITATIVE VALIDATION",
                     "content": (
                         "  [User types in Input / Checkbox]\n"

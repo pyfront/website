@@ -33,6 +33,7 @@ OPERATIONS_SECTIONS: list[dict[str, object]] = [
                     "Unlike tools that silently hit PyPI at container startup, `pyfront dev --offline` performs a pre-flight check before Uvicorn binds a port: if any required `.wasm` binary or wheel is missing or corrupt, PyFront exits immediately and prints the exact file path and recovery command.",
                 ],
                 "diagram": {
+                    "id": "self-hosted-pipeline",
                     "title": "SELF-HOSTED ASSET & WARM SNAPSHOT FLOW",
                     "content": (
                         "  [1. Build / Prep Host]   pyfront setup --all --project --yes\n"
@@ -239,6 +240,7 @@ OPERATIONS_SECTIONS: list[dict[str, object]] = [
                     "Whenever something stops working, avoid guessing blindly. Start at Layer 1 (`check` + `doctor`) on your terminal, and only inspect browser DevTools once static environment health reports green:",
                 ],
                 "diagram": {
+                    "id": "two-phase-debugging",
                     "title": "STATIC PRE-FLIGHT VS LIVE RUNTIME DIAGNOSTICS",
                     "content": (
                         "  STAGE 1: TERMINAL (before starting server)\n"
@@ -404,6 +406,7 @@ OPERATIONS_SECTIONS: list[dict[str, object]] = [
                     "Because `@app.server` RPC calls stream over `/_pyfront/rpc` WebSockets and PyFront validates both `Origin` and `Host` headers strictly (rejecting mismatches with WebSocket close code `1008`), your proxy **must forward WebSocket upgrade headers cleanly**.",
                 ],
                 "diagram": {
+                    "id": "deployment-topology",
                     "title": "PRODUCTION TLS + WEBSOCKET + SELF-HOSTED ASSET TOPOLOGY",
                     "content": (
                         "  [Browser] --HTTPS / WSS--> [Caddy / Nginx TLS Proxy]\n"

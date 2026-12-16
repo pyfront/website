@@ -8,6 +8,7 @@ from typing import Any, Literal
 import pyfront as pf
 
 from components.code_block import CodeBlock
+from components.docs_diagrams import render_docs_diagram
 from components.primitives import (
     Disclosure,
     HairlineTable,
@@ -298,8 +299,16 @@ def docs_page(section: str = "installation") -> pf.VNode:
                 level=2,
                 style=lambda: type_style("h2", {"margin": "0"}),
             ),
+            style={"margin-bottom": SPACE[16]},
+        )
+
+    def _doc_section(anchor_id: str, *children: pf.VNode) -> pf.VNode:
+        return pf.CustomElement(
+            "section",
+            *children,
             props={"id": anchor_id},
-            style={"margin-top": SPACE[48], "margin-bottom": SPACE[16]},
+            style={"padding-top": SPACE[48], "scroll-margin-top": "36px"},
+            test_id=f"docs-sec-{active_slug}-{anchor_id}",
         )
 
     toc_entries: list[tuple[str, str]] = [("overview", "Overview")]
@@ -312,6 +321,33 @@ def docs_page(section: str = "installation") -> pf.VNode:
         toc_entries.append(("pitfalls", "Common Pitfalls"))
     toc_entries.append(("notes", "Runtime Note"))
 
+    active_anchor = pf.state("overview", name=f"docs_active_toc_{active_slug}")
+    if active_anchor.peek() != "overview":
+        active_anchor.set("overview")
+    ordered_anchors = [aid for aid, _ in toc_entries]
+
+    def _attach_desktop_scrollspy() -> None:
+        visible_sections: dict[str, float] = {}
+        for aid in ordered_anchors:
+            def _on_section_intersect(info: dict[str, Any], target_aid: str = aid) -> None:
+                if bool(info.get("is_intersecting")):
+                    visible_sections[target_aid] = float(info.get("intersection_ratio") or 0.0)
+                else:
+                    visible_sections.pop(target_aid, None)
+                if not visible_sections:
+                    return
+                next_active = next((a for a in ordered_anchors if a in visible_sections), None)
+                if next_active is None:
+                    next_active = max(visible_sections, key=visible_sections.__getitem__)
+                if next_active != active_anchor.peek():
+                    active_anchor.set(next_active)
+
+            pf.browser.observe_intersection(
+                f"docs-sec-{active_slug}-{aid}",
+                _on_section_intersect,
+                threshold=0.22,
+            )
+
     on_this_page_links = pf.Column(
         MonoMeta("ON THIS PAGE"),
         *[
@@ -320,13 +356,18 @@ def docs_page(section: str = "installation") -> pf.VNode:
                 props={
                     "href": f"#{aid}",
                     "class_name": "pf-ext-link",
-                    "style": {
+                    "test_id": f"docs-toc-link-{aid}",
+                    "style": lambda a=aid: {
                         "font-size": "13px",
-                        "color": COLORS["fg_muted"],
+                        "font-weight": "500" if active_anchor.value == a else "400",
+                        "color": COLORS["fg_primary"] if active_anchor.value == a else COLORS["fg_muted"],
+                        "border-left": f"2px solid {COLORS['fg_primary'] if active_anchor.value == a else 'transparent'}",
+                        "padding-left": SPACE[12],
                         "text-decoration": "none",
                         "min-height": "30px",
                         "display": "inline-flex",
                         "align-items": "center",
+                        "transition": "color 120ms ease, border-color 120ms ease",
                     },
                 },
                 children=(lbl,),
@@ -405,29 +446,35 @@ def docs_page(section: str = "installation") -> pf.VNode:
                 )
             )
         sub_diagram = sub.get("diagram")
-        if isinstance(sub_diagram, dict) and sub_diagram.get("content"):
+        if isinstance(sub_diagram, dict) and (sub_diagram.get("id") or sub_diagram.get("content")):
+            svg_diagram = render_docs_diagram(str(sub_diagram.get("id", "")))
+            diagram_body: pf.VNode = (
+                svg_diagram
+                if svg_diagram is not None
+                else pf.CustomElement(
+                    "pre",
+                    str(sub_diagram.get("content", "")),
+                    style={
+                        "margin": "0",
+                        "padding": SPACE[16],
+                        "background-color": COLORS["bg_base"],
+                        "border": f"1px solid {COLORS['line_faint']}",
+                        "font-family": FONTS["mono"],
+                        "font-size": "13px",
+                        "line-height": "1.55",
+                        "color": COLORS["fg_body"],
+                        "overflow-x": "auto",
+                        "max-width": "100%",
+                        "box-sizing": "border-box",
+                    },
+                )
+            )
             sub_children.append(
                 pf.CustomElement(
                     "div",
                     pf.Column(
                         MonoMeta(str(sub_diagram.get("title", "ARCHITECTURE FLOW")), muted=True),
-                        pf.CustomElement(
-                            "pre",
-                            str(sub_diagram["content"]),
-                            style={
-                                "margin": "0",
-                                "padding": SPACE[16],
-                                "background-color": COLORS["bg_base"],
-                                "border": f"1px solid {COLORS['line_faint']}",
-                                "font-family": FONTS["mono"],
-                                "font-size": "13px",
-                                "line-height": "1.55",
-                                "color": COLORS["fg_body"],
-                                "overflow-x": "auto",
-                                "max-width": "100%",
-                                "box-sizing": "border-box",
-                            },
-                        ),
+                        diagram_body,
                         gap="xs",
                         align="stretch",
                     ),
@@ -525,11 +572,12 @@ def docs_page(section: str = "installation") -> pf.VNode:
                     style={"margin-top": SPACE[12]},
                 )
             )
-        subsection_blocks.append(pf.Column(*sub_children, gap="none", align="stretch"))
+        subsection_blocks.append(
+            _doc_section(str(sub["id"]), pf.Column(*sub_children, gap="none", align="stretch"))
+        )
 
     checklist_nodes: list[pf.VNode] = []
     if checklist:
-        checklist_nodes.append(_anchor_heading("Best-Practice Checklist", "checklist"))
         chk_rows = [
             pf.Row(
                 pf.Text(
@@ -551,18 +599,21 @@ def docs_page(section: str = "installation") -> pf.VNode:
             for item in checklist
         ]
         checklist_nodes.append(
-            pf.Column(
-                *chk_rows,
-                gap="none",
-                align="stretch",
-                style={"border-top": f"1px solid {COLORS['line_faint']}"},
-                test_id="docs-checklist",
+            _doc_section(
+                "checklist",
+                _anchor_heading("Best-Practice Checklist", "checklist"),
+                pf.Column(
+                    *chk_rows,
+                    gap="none",
+                    align="stretch",
+                    style={"border-top": f"1px solid {COLORS['line_faint']}"},
+                    test_id="docs-checklist",
+                ),
             )
         )
 
     pitfall_nodes: list[pf.VNode] = []
     if pitfalls:
-        pitfall_nodes.append(_anchor_heading("Common Pitfalls & Fixes", "pitfalls"))
         pitfall_rows = [
             pf.Column(
                 pf.Row(
@@ -589,12 +640,16 @@ def docs_page(section: str = "installation") -> pf.VNode:
             for p in pitfalls
         ]
         pitfall_nodes.append(
-            pf.Column(
-                *pitfall_rows,
-                gap="none",
-                align="stretch",
-                style={"border-top": f"1px solid {COLORS['line_faint']}"},
-                test_id="docs-pitfalls",
+            _doc_section(
+                "pitfalls",
+                _anchor_heading("Common Pitfalls & Fixes", "pitfalls"),
+                pf.Column(
+                    *pitfall_rows,
+                    gap="none",
+                    align="stretch",
+                    style={"border-top": f"1px solid {COLORS['line_faint']}"},
+                    test_id="docs-pitfalls",
+                ),
             )
         )
 
@@ -673,47 +728,66 @@ def docs_page(section: str = "installation") -> pf.VNode:
         ),
         mental_model_box,
         *audience_nodes,
-        _anchor_heading("Overview", "overview"),
-        _rich_text(
-            str(sec["body"]),
-            style=lambda: type_style("body", {"max-width": "70ch"}),
+        _doc_section(
+            "overview",
+            _anchor_heading("Overview", "overview"),
+            _rich_text(
+                str(sec["body"]),
+                style=lambda: type_style("body", {"max-width": "70ch"}),
+            ),
         ),
         *subsection_blocks,
-        _anchor_heading("API Reference", "api-reference"),
-        HairlineTable([("api", "Symbol / Command"), ("role", "Purpose")], rows=rows),
-        _anchor_heading("Complete Example", "example"),
-        CodeBlock(
-            str(sec["code"]),
-            language=str(sec["lang"]),
-            filename=str(sec["filename"]),
-            highlight_lines=tuple(sec.get("highlight", ())),  # type: ignore[arg-type]
-            test_id=f"docs-code-{active_slug}",
+        _doc_section(
+            "api-reference",
+            _anchor_heading("API Reference", "api-reference"),
+            HairlineTable([("api", "Symbol / Command"), ("role", "Purpose")], rows=rows),
         ),
+        _doc_section(
+            "example",
+            _anchor_heading("Complete Example", "example"),
+            CodeBlock(
+                str(sec["code"]),
+                language=str(sec["lang"]),
+                filename=str(sec["filename"]),
+                highlight_lines=tuple(sec.get("highlight", ())),  # type: ignore[arg-type]
+                test_id=f"docs-code-{active_slug}",
+            ),
+            *(
+                [
+                    pf.Column(
+                        MonoMeta("HOW THIS EXAMPLE WORKS · LINE BY LINE"),
+                        _numbered_steps_block(walkthrough, test_id="docs-walkthrough"),
+                        gap="xs",
+                        align="stretch",
+                        style={"margin-top": SPACE[16]},
+                    )
+                ]
+                if walkthrough
+                else []
+            ),
+            *(
+                [
+                    pf.CustomElement(
+                        "div",
+                        CodeBlock(
+                            str(secondary_code["code"]),
+                            language=str(secondary_code["lang"]),
+                            filename=str(secondary_code["filename"]),
+                            test_id=f"docs-code-secondary-{active_slug}",
+                        ),
+                        style={"margin-top": SPACE[16]},
+                    )
+                ]
+                if secondary_code
+                else []
+            ),
+        ),
+        *checklist_nodes,
+        *pitfall_nodes,
+        _doc_section("notes", _anchor_heading("Runtime Note", "notes"), callout),
+        related_row,
+        prev_next_row,
     ]
-    if walkthrough:
-        article_children.append(
-            pf.Column(
-                MonoMeta("HOW THIS EXAMPLE WORKS · LINE BY LINE"),
-                _numbered_steps_block(walkthrough, test_id="docs-walkthrough"),
-                gap="xs",
-                align="stretch",
-                style={"margin-top": SPACE[16]},
-            )
-        )
-    if secondary_code:
-        article_children.append(
-            pf.CustomElement(
-                "div",
-                CodeBlock(
-                    str(secondary_code["code"]),
-                    language=str(secondary_code["lang"]),
-                    filename=str(secondary_code["filename"]),
-                    test_id=f"docs-code-secondary-{active_slug}",
-                ),
-                style={"margin-top": SPACE[16]},
-            )
-        )
-    article_children.extend([*checklist_nodes, *pitfall_nodes, _anchor_heading("Runtime Note", "notes"), callout, related_row, prev_next_row])
 
     article = pf.CustomElement(
         "article",
@@ -729,6 +803,7 @@ def docs_page(section: str = "installation") -> pf.VNode:
 
     def _responsive_docs_shell() -> pf.VNode:
         if is_desktop():
+            _attach_desktop_scrollspy()
             return pf.CustomElement(
                 "div",
                 pf.Sidebar(
@@ -740,9 +815,13 @@ def docs_page(section: str = "installation") -> pf.VNode:
                         "border": "none",
                         "border-right": f"1px solid {COLORS['line_faint']}",
                         "border-radius": "0px",
-                        "padding": f"0 {SPACE[24]} 0 0",
+                        "padding": f"0 {SPACE[24]} {SPACE[24]} 0",
                         "position": "sticky",
                         "top": "80px",
+                        "max-height": "calc(100vh - 96px)",
+                        "overflow-y": "auto",
+                        "overscroll-behavior": "contain",
+                        "scrollbar-width": "none",
                         "align-self": "flex-start",
                     },
                     test_id="docs-sidebar",
@@ -757,10 +836,16 @@ def docs_page(section: str = "installation") -> pf.VNode:
                         "min-width": "200px",
                         "position": "sticky",
                         "top": "80px",
+                        "max-height": "calc(100vh - 96px)",
+                        "overflow-y": "auto",
+                        "overscroll-behavior": "contain",
+                        "scrollbar-width": "none",
                         "align-self": "flex-start",
                         "border-left": f"1px solid {COLORS['line_faint']}",
                         "padding-left": SPACE[24],
+                        "padding-bottom": SPACE[24],
                     },
+                    test_id="docs-toc-aside",
                 ),
                 style={
                     "display": "grid",
@@ -782,12 +867,12 @@ def docs_page(section: str = "installation") -> pf.VNode:
     return AppShell(
         pf.CustomElement(
             "div",
-            pf.Dynamic(_responsive_docs_shell),
+            pf.Dynamic(_responsive_docs_shell, key_fn=lambda: is_desktop()),
             style=lambda: container_style(
                 extra={"padding-top": SPACE[48], "padding-bottom": SPACE[96]}
             ),
             test_id="docs-workspace",
         ),
         route_path="/docs",
-        page_title=f"{sec['title']} — PyFront Documentation",
+        page_title="PyFront",
     )

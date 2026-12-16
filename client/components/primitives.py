@@ -67,8 +67,7 @@ def ChapterSection(
         "section",
         pf.CustomElement(
             "div",
-            ChapterMarker(number, label, test_id=f"{test_id}-marker" if test_id else None),
-            pf.CustomElement("div", *children, style={"min-width": "0", "margin-top": SPACE[24]}),
+            pf.CustomElement("div", *children, style={"min-width": "0"}),
             style=lambda: container_style(max_width=max_width),
         ),
         style=lambda: {
@@ -96,11 +95,10 @@ def PageHeader(
         "section",
         pf.CustomElement(
             "div",
-            MonoMeta(f"{number} / {route_label}", test_id=f"{test_id}-kicker" if test_id else None),
             pf.Heading(
                 title,
                 level=1,
-                style=lambda: type_style("h1", {"margin-top": SPACE[16], "max-width": "18ch"}),
+                style=lambda: type_style("h1", {"margin-top": "0", "max-width": "18ch"}),
                 test_id=f"{test_id}-title" if test_id else None,
             ),
             pf.Text(
