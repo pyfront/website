@@ -306,7 +306,7 @@ FULLSTACK_GRAPHICS_SECTIONS: list[dict[str, object]] = [
             "pf.browser.observe_resize('chart-box', lambda dims: width.set(dims['width']))\n"
             "pf.browser.observe_intersection('exhibit-3d', lambda info: in_view.set(bool(info.get('is_intersecting'))))\n\n"
             "async def copy_diag():\n"
-            "    await pf.browser.clipboard.copy_text('pip install pyfront-web==0.1.0a1')\n"
+            "    await pf.browser.clipboard.copy_text('pip install pyfront-web')\n"
             "    pf.browser.set_timeout(1800, lambda: status.set(''))\n\n"
             "def export_diag():\n"
             "    pf.browser.files.download_text('diagnostics.json', json.dumps(pf.runtime_diagnostics(), indent=2))"

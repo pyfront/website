@@ -314,7 +314,9 @@ def docs_page(section: str = "installation") -> pf.VNode:
     toc_entries: list[tuple[str, str]] = [("overview", "Overview")]
     for sub in subsections:
         toc_entries.append((str(sub["id"]), _clean_plain(str(sub["heading"]))))
-    toc_entries.extend([("api-reference", "API Reference"), ("example", "Complete Example")])
+    toc_entries.append(("api-reference", "API Reference"))
+    if "code" in sec:
+        toc_entries.append(("example", "Complete Example"))
     if checklist:
         toc_entries.append(("checklist", "Best-Practice Checklist"))
     if pitfalls:
@@ -707,41 +709,7 @@ def docs_page(section: str = "installation") -> pf.VNode:
         style={"padding-top": SPACE[32], "margin-top": SPACE[32], "border-top": f"1px solid {COLORS['line_faint']}"},
     )
 
-    article_children: list[pf.VNode] = [
-        pf.Row(
-            MonoMeta(f"Docs / {sec['group']} / {sec['title']}", test_id="docs-breadcrumbs"),
-            MonoMeta(str(sec.get("read_time", "V0.1.0A1"))),
-            justify="between",
-            align="center",
-            wrap=True,
-            gap="sm",
-        ),
-        pf.Heading(
-            str(sec["title"]),
-            level=1,
-            test_id="docs-active-heading",
-            style=lambda: type_style("h1", {"margin-top": SPACE[16], "margin-bottom": SPACE[16]}),
-        ),
-        _rich_text(
-            str(sec["summary"]),
-            style=lambda: type_style("body_l", {"color": COLORS["fg_muted"], "max-width": "68ch"}),
-        ),
-        mental_model_box,
-        *audience_nodes,
-        _doc_section(
-            "overview",
-            _anchor_heading("Overview", "overview"),
-            _rich_text(
-                str(sec["body"]),
-                style=lambda: type_style("body", {"max-width": "70ch"}),
-            ),
-        ),
-        *subsection_blocks,
-        _doc_section(
-            "api-reference",
-            _anchor_heading("API Reference", "api-reference"),
-            HairlineTable([("api", "Symbol / Command"), ("role", "Purpose")], rows=rows),
-        ),
+    example_section = (
         _doc_section(
             "example",
             _anchor_heading("Complete Example", "example"),
@@ -781,7 +749,47 @@ def docs_page(section: str = "installation") -> pf.VNode:
                 if secondary_code
                 else []
             ),
+        )
+        if "code" in sec
+        else None
+    )
+
+    article_children: list[pf.VNode] = [
+        pf.Row(
+            MonoMeta(f"Docs / {sec['group']} / {sec['title']}", test_id="docs-breadcrumbs"),
+            MonoMeta(str(sec.get("read_time", "V0.1.0A1"))),
+            justify="between",
+            align="center",
+            wrap=True,
+            gap="sm",
         ),
+        pf.Heading(
+            str(sec["title"]),
+            level=1,
+            test_id="docs-active-heading",
+            style=lambda: type_style("h1", {"margin-top": SPACE[16], "margin-bottom": SPACE[16]}),
+        ),
+        _rich_text(
+            str(sec["summary"]),
+            style=lambda: type_style("body_l", {"color": COLORS["fg_muted"], "max-width": "68ch"}),
+        ),
+        mental_model_box,
+        *audience_nodes,
+        _doc_section(
+            "overview",
+            _anchor_heading("Overview", "overview"),
+            _rich_text(
+                str(sec["body"]),
+                style=lambda: type_style("body", {"max-width": "70ch"}),
+            ),
+        ),
+        *subsection_blocks,
+        _doc_section(
+            "api-reference",
+            _anchor_heading("API Reference", "api-reference"),
+            HairlineTable([("api", "Symbol / Command"), ("role", "Purpose")], rows=rows),
+        ),
+        *([example_section] if example_section is not None else []),
         *checklist_nodes,
         *pitfall_nodes,
         _doc_section("notes", _anchor_heading("Runtime Note", "notes"), callout),

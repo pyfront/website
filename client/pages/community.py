@@ -17,7 +17,7 @@ from components.primitives import (
     SecondaryButton,
     TextLink,
 )
-from components.shell import GITHUB_URL, TESTPYPI_URL, AppShell
+from components.shell import GITHUB_URL, PYPI_URL, AppShell
 from theme.tokens import COLORS, FONTS, SPACE, container_style, input_field_style, type_style
 
 
@@ -73,8 +73,8 @@ def community_page() -> pf.VNode:
 
     top_links = pf.Column(
         _util_row("01", "Repository", "Source code, AST boundary implementation, and bridge scripts.", ExternalLink("github.com/pyfront/pyfront", href=GITHUB_URL, test_id="comm-github-link")),
-        _util_row("02", "Report an issue", "Attach runtime diagnostics JSON when filing boundary or Worker bugs.", ExternalLink("Issue Tracker", href=f"{GITHUB_URL}/issues", test_id="comm-issues-link")),
-        _util_row("03", "Package Registry", "TestPyPI alpha release verified by this site (`pyfront-web==0.1.0a1`).", ExternalLink("test.pypi.org", href=TESTPYPI_URL, test_id="comm-testpypi-link")),
+        _util_row("02", "Report an issue", "Share feedback, report bugs, or request features for the experimental alpha.", ExternalLink("Issue Tracker", href=f"{GITHUB_URL}/issues", test_id="comm-issues-link")),
+        _util_row("03", "Package Registry", "Install the public alpha release (`pyfront-web==0.1.0a1`) from PyPI.", ExternalLink("pypi.org", href=PYPI_URL, test_id="comm-pypi-link")),
         Rule(),
         gap="none",
         align="stretch",
@@ -184,6 +184,7 @@ def community_page() -> pf.VNode:
 
     resources = pf.Row(
         TextLink("Documentation", to="/docs"),
+        TextLink("Release notes", to="/docs/release-notes"),
         TextLink("Examples", to="/examples"),
         TextLink("Roadmap", to="/roadmap"),
         gap="lg",

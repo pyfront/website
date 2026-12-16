@@ -1,8 +1,7 @@
 // Non-blocking SSR enhancer, silent background Pyodide initializer, and singleton reuse.
 window.__PYFRONT_LAZY_MODE__ = true;
 
-const HERO_INSTALL_CMD =
-  "pip install --index-url https://test.pypi.org/simple/ pyfront-web==0.1.0a1";
+const HERO_INSTALL_CMD = "pip install pyfront-web";
 
 const SSR_NAV_ITEMS = [
   ["/features", "Features"],

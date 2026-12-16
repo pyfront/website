@@ -25,12 +25,9 @@ from theme.tokens import (
 )
 
 GITHUB_URL = "https://github.com/pyfront/pyfront"
-TESTPYPI_URL = "https://test.pypi.org/project/pyfront-web/0.1.0a1/"
+PYPI_URL = "https://pypi.org/project/pyfront-web/"
 
-INSTALL_CMD = (
-    "pip install --index-url https://test.pypi.org/simple/ "
-    "--extra-index-url https://pypi.org/simple/ pyfront-web==0.1.0a1"
-)
+INSTALL_CMD = "pip install pyfront-web"
 
 NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("/features", "Features"),
@@ -146,6 +143,17 @@ def Header() -> pf.VNode:
             },
         ),
         ExternalLink(
+            "PyPI",
+            href=PYPI_URL,
+            test_id="header-pypi-link",
+            style={
+                "color": COLORS["fg_muted"],
+                "font-size": "14px",
+                "text-decoration": "none",
+                "padding": "0 4px",
+            },
+        ),
+        ExternalLink(
             "GitHub",
             href=GITHUB_URL,
             test_id="header-github-link",
@@ -254,6 +262,7 @@ def MobileMenu() -> pf.VNode:
             *entries,
             pf.Row(
                 ExternalLink("GitHub", href=GITHUB_URL, test_id="mobile-nav-github"),
+                ExternalLink("PyPI", href=PYPI_URL, test_id="mobile-nav-pypi"),
                 pf.Link(
                     "Install",
                     to="/docs/installation",
@@ -401,6 +410,7 @@ def Footer() -> pf.VNode:
             "RESOURCES",
             [
                 _footer_route("/docs/installation", "Installation"),
+                _footer_route("/docs/release-notes", "Release notes"),
                 _footer_route("/docs/runtime", "Runtime Architecture"),
                 _footer_route("/docs/offline", "Offline & Self-Hosted"),
                 _footer_route("/docs/deployment", "Deployment & Support"),
@@ -418,10 +428,10 @@ def Footer() -> pf.VNode:
                     test_id="footer-github",
                 ),
                 ExternalLink(
-                    "TestPyPI",
-                    href=TESTPYPI_URL,
+                    "PyPI",
+                    href=PYPI_URL,
                     style={"color": COLORS["fg_muted"], "font-size": "14px", "min-height": "36px", "text-decoration": "none"},
-                    test_id="footer-testpypi",
+                    test_id="footer-pypi",
                 ),
             ],
         ),

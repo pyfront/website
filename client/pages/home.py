@@ -21,7 +21,7 @@ from components.primitives import (
     TextLink,
 )
 from components.runner import run_python_snippet
-from components.shell import GITHUB_URL, INSTALL_CMD, AppShell
+from components.shell import GITHUB_URL, INSTALL_CMD, PYPI_URL, AppShell
 from theme.tokens import (
     COLORS,
     FONTS,
@@ -126,6 +126,86 @@ _CAPABILITIES: tuple[dict[str, str], ...] = (
 )
 
 
+def _release_announcement() -> pf.VNode:
+    message = "PyFront 0.1.0a1 is now on PyPI. Experimental APIs and behavior may change."
+    ticker = pf.CustomElement(
+        "span",
+        message,
+        style=lambda: {
+            "display": "block",
+            "width": "100%" if is_mobile() else "max-content",
+            "font-family": FONTS["display"],
+            "font-size": "14px",
+            "font-weight": "500",
+            "line-height": "1.5",
+            "color": COLORS["fg_body"],
+            "white-space": "normal" if is_mobile() else "nowrap",
+            "will-change": "transform, opacity",
+        },
+        test_id="home-release-announcement-message",
+    )
+    ticker_window = pf.CustomElement(
+        "div",
+        ticker,
+        style=lambda: {
+            "min-width": "0",
+            "height": "auto" if is_mobile() else "24px",
+            "min-height": "24px",
+            "overflow": "hidden",
+            "display": "flex",
+            "align-items": "center",
+            "grid-column": "1 / -1" if is_mobile() else "2",
+            "grid-row": "2" if is_mobile() else "1",
+        },
+        test_id="home-release-announcement-ticker",
+    )
+
+    return pf.CustomElement(
+        "section",
+        pf.CustomElement(
+            "div",
+            StatusDot("ok", label="PUBLIC ALPHA"),
+            ticker_window,
+            ExternalLink(
+                "View on PyPI",
+                href=PYPI_URL,
+                test_id="hero-pypi-link",
+                style=lambda: {
+                    "background-color": "rgba(255, 255, 255, 0.03)",
+                    "border": f"1px solid {COLORS['line_strong']}",
+                    "border-radius": "2px",
+                    "font-size": "13px",
+                    "min-height": "36px",
+                    "padding": f"0 {SPACE[12]}",
+                    "text-decoration": "none",
+                    "white-space": "nowrap",
+                    "align-self": "center",
+                    "grid-column": "2" if is_mobile() else "3",
+                    "grid-row": "1",
+                },
+            ),
+            style=lambda: {
+                **container_style(),
+                "display": "grid",
+                "grid-template-columns": "minmax(0, 1fr) auto" if is_mobile() else "auto minmax(0, 1fr) auto",
+                "grid-template-rows": "auto auto" if is_mobile() else "auto",
+                "column-gap": SPACE[24],
+                "row-gap": SPACE[8],
+                "align-items": "center",
+                "padding-top": SPACE[8],
+                "padding-bottom": SPACE[8],
+            },
+        ),
+        props={"aria-label": "PyFront public alpha announcement"},
+        style={
+            "width": "100%",
+            "background-color": COLORS["bg_base"],
+            "border-bottom": f"1px solid {COLORS['line_faint']}",
+        },
+        test_id="home-release-announcement",
+    )
+
+
 def _chapter_01_statement() -> pf.VNode:
     headline = pf.Heading(
         pf.CustomElement("span", "PYTHON.", style={"display": "block"}),
@@ -139,8 +219,7 @@ def _chapter_01_statement() -> pf.VNode:
     aside_copy = pf.Column(
         MonoMeta("PYTHON-NATIVE FRONTEND FRAMEWORK"),
         pf.Text(
-            "PyFront is an independent frontend framework. Write components, state, and routes in Python. "
-            "They execute directly in your browser.",
+            "Build modern interactive web applications using Python, including frontend logic that actually runs in the browser.",
             style=lambda: type_style("body_l", {"color": COLORS["fg_body"], "max-width": "38ch"}),
         ),
         pf.Text(
@@ -170,7 +249,7 @@ def _chapter_01_statement() -> pf.VNode:
     actions_row = pf.CustomElement(
         "div",
         InstallCommand(
-            "pip install --index-url https://test.pypi.org/simple/ pyfront-web==0.1.0a1",
+            INSTALL_CMD,
             copy_text_override=INSTALL_CMD,
             test_id="hero-install-cmd",
         ),
@@ -681,8 +760,8 @@ def _chapter_07_dx() -> pf.VNode:
         (
             "1",
             "Install",
-            "Install `pyfront-web==0.1.0a1` inside an isolated virtual environment from TestPyPI.",
-            ("python -m venv .venv", "pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ pyfront-web==0.1.0a1"),
+            "Install the public alpha from PyPI inside an isolated virtual environment.",
+            ("python -m venv .venv", "pip install pyfront-web"),
         ),
         (
             "2",
@@ -792,7 +871,7 @@ def _chapter_08_invitation() -> pf.VNode:
                 style={"margin-top": SPACE[32]},
             ),
             pf.Row(
-                MonoMeta("v0.1.0a1 · Apache-2.0 · TestPyPI · Alpha — APIs may change. We'd rather tell you now."),
+                MonoMeta("v0.1.0a1 · Apache-2.0 · PyPI · Public alpha — APIs may change."),
                 StatusDot("ok", label="ASGI + Pyodide Ready"),
                 justify="between",
                 align="center",
@@ -813,6 +892,7 @@ def _chapter_08_invitation() -> pf.VNode:
 def home_page() -> pf.VNode:
     """Render all 8 alternating Monochrome Cinematic Engineering chapters on `/`."""
     return AppShell(
+        _release_announcement(),
         _chapter_01_statement(),
         _chapter_02_problem(),
         _chapter_03_proposition(),

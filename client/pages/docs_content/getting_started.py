@@ -6,197 +6,139 @@ GETTING_STARTED_SECTIONS: list[dict[str, object]] = [
     {
         "slug": "installation",
         "group": "Getting Started",
-        "title": "Installation & Quickstart",
-        "read_time": "~7 MIN READ · BEGINNER TO PRODUCTION",
-        "summary": "Install pyfront-web, scaffold your first project, understand automatic WebAssembly runtime setup, and separate host vs browser dependencies cleanly.",
+        "title": "Installation",
+        "read_time": "INSTALL · BEGINNER",
+        "summary": "Install the experimental PyPI alpha, create a virtual environment, and run a minimal interactive Python application.",
         "mental_model": (
-            "Think of PyFront as **two synchronized Python runtimes inside one project**. Your server runs ordinary host **CPython** behind Starlette/Uvicorn "
-            "(for databases, API secrets, and native packages like NumPy or PyTorch), while your UI runs Python compiled to **WebAssembly (Pyodide 314.0.8)** "
-            "inside a browser Web Worker—no Node.js, npm, webpack, or JavaScript app code needed. When you run `pyfront dev`, PyFront checks both runtimes, "
-            "downloads and verifies the browser WASM runtime once, and caches it locally so future restarts stay instant and offline-friendly."
+            "The package published on PyPI is named **`pyfront-web`**. Python code imports it as **`pyfront`**, and its command-line tool is **`pyfront`**. "
+            "Build modern interactive web applications using Python, including frontend logic that runs in the browser."
         ),
         "who_its_for": {
-            "beginner": "Zero frontend build tools required: install one Python package, scaffold a starter app, and run your first interactive UI + backend RPC in 5 minutes.",
-            "experienced": "Understand why PyPI uses `pyfront-web` while code imports `pyfront`, how `[server]` vs `[client]` deps resolve cleanly, and what `pyfront dev` provisions.",
-            "prereqs": "Python `3.11+` (`3.11` and `3.14` tested) and a modern desktop browser supporting WebAssembly, Web Workers, and IndexedDB.",
+            "beginner": "Install PyFront with pip and run a small interactive page from a Python file.",
+            "experienced": "Use the published `pyfront-web` distribution, the `pyfront` import, and the `pyfront dev` command.",
+            "prereqs": "Python `>=3.11` (the published package requirement) and a browser that supports WebAssembly and Web Workers.",
         },
-        "body": (
-            "Before typing `pip install`, keep one crucial naming detail straight: **PyFront's package-index distribution name is `pyfront-web`**, "
-            "while your Python source imports **`import pyfront as pf`** and your terminal runs **`pyfront`**. Everything works cleanly inside a standard `.venv` with zero Node.js tooling."
-        ),
+        "body": "Install the public alpha from PyPI with `pip install pyfront-web`. The code below uses the API exposed by the published alpha.",
         "subsections": [
             {
-                "id": "two-runtimes-picture",
-                "heading": "The Two-Runtime Picture",
+                "id": "install-and-run",
+                "heading": "Create an environment, install, and run",
                 "paragraphs": [
-                    "Understanding where your code executes answers 90% of beginner questions about imports, secrets, and speed:",
-                ],
-                "diagram": {
-                    "id": "two-runtimes",
-                    "title": "WHERE YOUR PYTHON CODE RUNS",
-                    "content": (
-                        "  BROWSER TAB (Pyodide 314.0.8 WASM Worker)    SERVER (Host CPython)\n"
-                        "  +---------------------------------------+    +------------------------+\n"
-                        "  | @app.page('/') & client/ modules      |    | app.py (@app.server)   |\n"
-                        "  | * UI components, pf.state, Router     |    | * SQL, PyTorch, files  |\n"
-                        "  | * 2D Canvas, Native SVG, Three.js 3D  |    | * Secret env API keys  |\n"
-                        "  +-------------------+-------------------+    +------------+-----------+\n"
-                        "                      |                                   |\n"
-                        "                      +--- await pf.rpc(...) WebSocket ---+"
-                    ),
-                },
-            },
-            {
-                "id": "step-by-step-install",
-                "heading": "Step-by-Step Installation & First Run",
-                "paragraphs": [
-                    "Always create an isolated virtual environment first so PyFront's server dependencies (`starlette`, `uvicorn`) never collide with global system Python packages.",
+                    "Create a virtual environment in your project directory. In Windows PowerShell, activate it with `.venv\\Scripts\\Activate.ps1`; on macOS or Linux, use `source .venv/bin/activate`. With the environment active, install and run PyFront with the commands below.",
                 ],
                 "steps": [
-                    ("Create & activate a virtual environment", "Run `python -m venv .venv` and activate it (`.\\.venv\\Scripts\\Activate.ps1` on Windows PowerShell, or `source .venv/bin/activate` on macOS/Linux)."),
-                    ("Install `pyfront-web==0.1.0a1`", "Install from TestPyPI with PyPI fallback for Starlette and Uvicorn (or `uv pip install pyfront-web` when targeting a configured index). Remember: install `pyfront-web`, NOT `pyfront`."),
-                    ("Scaffold a starter template", "Run `pyfront create my-app --template minimal`. Available templates: `minimal`, `multipage`, `dashboard`, `ai`, and `advanced`."),
-                    ("Launch & open in browser", "Enter `my-app` and run `pyfront dev app:app`. Open `http://127.0.0.1:8000`—your first visit initializes Pyodide (`~5 s`), and repeat loads restore cleanly from IndexedDB."),
+                    ("Create a virtual environment", "Run `python -m venv .venv` from your project directory."),
+                    ("Activate it", "Windows PowerShell: `.venv\\Scripts\\Activate.ps1`. macOS or Linux: `source .venv/bin/activate`."),
+                    ("Install PyFront", "Run `python -m pip install pyfront-web` while the virtual environment is active."),
+                    ("Create `app.py`", "Use the minimal interactive example below. It creates a page with a counter."),
+                    ("Run the application", "Run `pyfront dev app:app`, then open `http://127.0.0.1:8000` in your browser."),
                 ],
                 "code": {
                     "lang": "bash",
-                    "filename": "quickstart_commands.ps1",
-                    "highlight": (3, 7),
+                    "filename": "after-activating-venv",
                     "code": (
-                        "# Windows PowerShell 5.1 setup (use ';' to chain commands)\n"
-                        "python -m venv .venv\n"
-                        ".\\.venv\\Scripts\\Activate.ps1\n"
-                        "pip install --index-url https://test.pypi.org/simple/ `\n"
-                        "    --extra-index-url https://pypi.org/simple/ pyfront-web==0.1.0a1\n"
-                        "pyfront create my-app --template minimal\n"
-                        "cd my-app; pyfront dev app:app"
+                        "python -m pip install pyfront-web\n"
+                        "pyfront dev app:app"
                     ),
                 },
-                "callout": {
-                    "label": "POWERSHELL VS BASH NOTE",
-                    "text": "If you use default **Windows PowerShell 5.1**, chain commands with `;` rather than `&&`, and put the backtick line continuation carefully or write the `pip install ...` command on one single line.",
-                },
             },
             {
-                "id": "what-dev-does",
-                "heading": "What `pyfront dev` Automatically Prepares",
+                "id": "alpha-status",
+                "heading": "Experimental alpha",
                 "paragraphs": [
-                    "You never write webpack configs or manage npm lockfiles. Before Uvicorn listens on port `8000`, `pyfront dev app:app` performs four transparent steps:",
+                    "This is PyFront's first public alpha. It is experimental and is not presented as production-ready software.",
+                    "Public APIs and behavior may change. Feedback and bug reports are welcome through the Community page and the GitHub issue tracker.",
                 ],
-                "bullets": [
-                    ("1. Validate manifest & server packages", "Reads `pyfront.toml` and verifies `[server].dependencies` read-only against your `.venv` (never mutates your environment behind your back)."),
-                    ("2. Provision Pyodide 314.0.8 once", "Downloads pinned WebAssembly archives **only if not already cached**, checks full SHA-512 / SHA-256 digests, and stores them under `%LOCALAPPDATA%\\pyfront\\` (Windows) or `~/.cache/pyfront/` (Linux/macOS)."),
-                    ("3. AST-detect optional Three.js 0.187.0", "Inspects client imports statically. With default `[runtime].three = 'auto'`, PyFront skips downloading Three.js unless your app imports `pyfront.graphics3d` / `View3D`."),
-                    ("4. Cache browser wheels cleanly", "Resolves pure-Python `[client].dependencies` against the Pyodide 314.0.8 catalog and locks hashes before mounting."),
-                ],
-            },
-            {
-                "id": "dependency-classes",
-                "heading": "Where Every Dependency Belongs (5 Classes)",
-                "paragraphs": [
-                    "Every beginner hits this question once: *'Can I put SQLAlchemy or NumPy in my UI file?'* PyFront divides packages cleanly into five categories so nothing breaks unexpectedly in WebAssembly:",
-                ],
-                "table": {
-                    "columns": [
-                        ("category", "Dependency Class"),
-                        ("owner", "Where Declared"),
-                        ("examples", "Examples & Constraints"),
-                    ],
-                    "rows": [
-                        {
-                            "category": "1. Host Server Packages",
-                            "owner": "[server].dependencies / pyproject.toml",
-                            "examples": "psycopg2, torch, pandas, httpx — installed by you via uv/pip; run in CPython behind @app.server",
-                        },
-                        {
-                            "category": "2. Pyodide Runtime (314.0.8)",
-                            "owner": "Managed by pyfront setup / runtime",
-                            "examples": "WebAssembly CPython 3.14.2 core downloaded & SHA-256 verified automatically",
-                        },
-                        {
-                            "category": "3. Browser Client Packages",
-                            "owner": "[client].dependencies in pyfront.toml",
-                            "examples": "Must come from Pyodide catalog or pure-Python wheels; native PyPI C-extensions won't compile in WASM",
-                        },
-                        {
-                            "category": "4. Three.js Runtime (0.187.0)",
-                            "owner": "[runtime].three = 'auto' | true | false",
-                            "examples": "Optional 3D ESM bundle fetched only when needed or with --with-three",
-                        },
-                        {
-                            "category": "5. Dev & QA Tooling",
-                            "owner": "Optional dev extras ([project.optional-dependencies])",
-                            "examples": "pytest, playwright, ruff, pyright — never bundled into visitor runtime",
-                        },
-                    ],
-                },
             },
         ],
         "rows": [
-            {"api": "pip install ... pyfront-web==0.1.0a1", "role": "Distribution package name on TestPyPI/PyPI (`import pyfront as pf`)"},
-            {"api": "pyfront create <name> --template <t>", "role": "Scaffold starter: `minimal`, `multipage`, `dashboard`, `ai`, or `advanced`"},
-            {"api": "pyfront dev app:app", "role": "Validate AST boundaries, ensure runtimes cached, & serve live on :8000"},
-            {"api": "pyfront setup --all --project --yes", "role": "Pre-fetch Pyodide, Three.js, & wheels inside `./.pyfront/`"},
-            {"api": "pyfront setup --force", "role": "Atomically re-download and re-verify corrupted runtime archives"},
-            {"api": "pyfront check app:app / pyfront doctor", "role": "Static AST boundary check & read-only 7-layer readiness audit"},
+            {"api": "pip install pyfront-web", "role": "Install the public alpha distribution from PyPI"},
+            {"api": "import pyfront as pf", "role": "Import the installed framework in Python code"},
+            {"api": "pyfront dev app:app", "role": "Run the application defined by `app.py`"},
         ],
         "lang": "python",
-        "filename": "counter_app.py",
-        "highlight": (5, 16),
+        "filename": "app.py",
         "code": (
             "import pyfront as pf\n\n"
-            "app = pf.App(title='Counter App')\n\n"
-            "@app.server\n"
-            "async def save_count(value: int) -> dict[str, int]:\n"
-            "    # Runs on your host CPython server — safe for DB writes\n"
-            "    return {'saved': value}\n\n"
+            "app = pf.App(title='Hello PyFront')\n\n"
             "@app.page('/')\n"
             "def home():\n"
-            "    # Runs inside the visitor's Pyodide WebAssembly Worker\n"
             "    count = pf.state(0)\n"
-            "    saved = pf.state('')\n\n"
-            "    async def persist():\n"
-            "        res = await pf.rpc('save_count', count.peek())\n"
-            "        saved.set(f\"Saved {res['saved']} on CPython\")\n\n"
             "    return pf.Page(\n"
             "        pf.Column(\n"
-            "            pf.Heading('PyFront Counter'),\n"
-            "            pf.Text(lambda: f'Count: {count.value}'),\n"
-            "            pf.Button('Increment', on_click=lambda: count.set(count.peek() + 1)),\n"
-            "            pf.Button('Save on Server', on_click=persist),\n"
-            "            pf.Text(lambda: saved.value),\n"
+            "            pf.Heading('Hello, browser!'),\n"
+            "            pf.Text(lambda: f'Clicks: {count.value}'),\n"
+            "            pf.Button('Increment', on_click=lambda: count.set(count.value + 1)),\n"
             "        )\n"
             "    )"
         ),
-        "walkthrough": [
-            ("Line 3 · Create ASGI app", "`pf.App(title=...)` creates both your Starlette server (`app:app`) and the client bundle extractor."),
-            ("Lines 5–8 · Host CPython RPC", "`@app.server` registers `save_count` strictly on your server—browser code never sees its source body."),
-            ("Lines 10–14 · Browser state signals", "`pf.state(0)` creates fine-grained reactive state inside browser Python with zero server latency on clicks."),
-            ("Lines 16–18 · Typed browser -> server bridge", "`await pf.rpc('save_count', count.peek())` calls your backend function over WebSocket and updates `saved` cleanly."),
-            ("Lines 20–28 · Declarative UI tree", "`pf.Text(lambda: ...)` binds only that text node to `count` and `saved`, updating cleanly on change."),
-        ],
         "checklist": [
-            "Install `pyfront-web` inside a dedicated `.venv`, then write `import pyfront as pf` in your Python modules.",
-            "Put database drivers, API secrets, and heavy C-extension libraries in `[server].dependencies` behind `@app.server`.",
-            "Keep `[client].dependencies` strictly limited to pure-Python wheels or packages in the Pyodide `314.0.8` catalog.",
-            "Pass `--project` to `pyfront setup` whenever you want isolated assets inside `./.pyfront/` instead of user cache.",
+            "Create and activate a virtual environment before installing the package.",
+            "Install `pyfront-web`, then import it as `pyfront` in your application.",
+            "Run the app with `pyfront dev app:app` and open the local address it serves.",
         ],
         "pitfalls": [
             {
                 "mistake": "Running `pip install pyfront` or writing `import pyfront_web` in code.",
-                "fix": "The package index name is **`pyfront-web`**, while the Python import is **`import pyfront as pf`** and the CLI tool is **`pyfront`**.",
-            },
-            {
-                "mistake": "Adding host drivers like `psycopg2`, `sqlite3`, or `uvicorn` into `[client].dependencies`.",
-                "fix": "Browser WebAssembly cannot compile native OS libraries or open TCP database sockets. Keep server libraries on CPython behind `@app.server` and return JSON dicts via `await pf.rpc(...)`.",
-            },
-            {
-                "mistake": "Deleting cache folders mid-corruption without `--force` recovery.",
-                "fix": "Run `pyfront setup --force` to atomically re-download and re-verify SHA-256 checksums without losing intact caches on error.",
+                "fix": "Install the PyPI distribution as `pyfront-web`; import the framework with `import pyfront as pf`.",
             },
         ],
-        "note": "First cold load fetches and initializes Pyodide once (~`4.9–5.8 s` on desktop); every reload afterwards restores from IndexedDB (`PF_SNAP_V1`), and UI clicks require zero HTTP round-trips.",
-        "related": [("quickstart", "Application Structure"), ("runtime", "Runtime Architecture"), ("offline", "Offline & Self-Hosted Apps")],
+        "note": "PyFront `0.1.0a1` is an experimental alpha. APIs and behavior may change; do not treat this release as production-ready.",
+        "related": [("quickstart", "Application Structure"), ("cli", "CLI Reference"), ("runtime", "Runtime Architecture")],
+    },
+    {
+        "slug": "release-notes",
+        "group": "Getting Started",
+        "title": "First Public Alpha",
+        "read_time": "RELEASE NOTES",
+        "summary": "PyFront's first public alpha is available to install from PyPI.",
+        "mental_model": (
+            "PyFront is an experimental framework for building modern interactive web applications using Python, "
+            "including frontend logic that runs in the browser."
+        ),
+        "who_its_for": {
+            "beginner": "Try PyFront by installing its public alpha and following the installation guide.",
+            "experienced": "Review the package metadata and report issues or unexpected behavior.",
+            "prereqs": "Python `>=3.11`; the PyPI distribution is `pyfront-web`.",
+        },
+        "body": "PyFront `0.1.0a1` is the project's first public alpha release on PyPI. Install the package with `pip install pyfront-web`.",
+        "subsections": [
+            {
+                "id": "install-from-pypi",
+                "heading": "Install from PyPI",
+                "paragraphs": [
+                    "The published distribution is named `pyfront-web`. It requires Python `>=3.11` and is marked as Alpha in its PyPI classifiers.",
+                ],
+                "code": {
+                    "lang": "bash",
+                    "filename": "terminal",
+                    "code": "pip install pyfront-web",
+                },
+            },
+            {
+                "id": "experimental-status",
+                "heading": "Experimental status",
+                "paragraphs": [
+                    "This alpha is experimental and is not described as production-ready. APIs and behavior may change as PyFront develops.",
+                ],
+            },
+            {
+                "id": "feedback",
+                "heading": "Feedback is welcome",
+                "paragraphs": [
+                    "Community feedback and bug reports help shape the project. Visit the Community page for the repository and issue tracker.",
+                ],
+            },
+        ],
+        "rows": [
+            {"api": "pyfront-web", "role": "Package published on PyPI"},
+            {"api": "0.1.0a1", "role": "Published alpha version"},
+            {"api": "Python >=3.11", "role": "Requires-Python metadata"},
+        ],
+        "checklist": [],
+        "pitfalls": [],
+        "note": "This is an experimental alpha release. APIs and behavior may change.",
+        "related": [("installation", "Installation guide"), ("quickstart", "Application Structure")],
     },
     {
         "slug": "quickstart",

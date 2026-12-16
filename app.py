@@ -201,6 +201,11 @@ class WebsiteApp(pf.App):
             '#pf-root[data-pf-ssr="1"] .pf-table-wrap,'
             '#pf-root[data-pf-ssr="1"] .pf-svg-wrap{max-width:100%!important;overflow-x:auto!important}'
             '}'
+            '@keyframes pyfront-release-announcement-slide{from{transform:translateX(18px);opacity:0}to{transform:translateX(0);opacity:1}}'
+            '[data-testid="home-release-announcement-message"]{animation:pyfront-release-announcement-slide 520ms cubic-bezier(0.2,0.7,0.2,1) both}'
+            '@media (prefers-reduced-motion:reduce){'
+            '[data-testid="home-release-announcement-message"]{animation:none!important;transform:none!important;opacity:1!important;will-change:auto!important}'
+            '}'
             '</style>\n'
             "  </head>"
         )
