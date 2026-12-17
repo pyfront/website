@@ -1,6 +1,12 @@
 # Official PyFront Website
 
-The official public-facing website and live capability validation for **PyFront** (`pyfront-web==0.1.0a1`), built entirely with PyFront itself—Python UI components, reactive signals, client-side SPA routing, native SVG, 2D Canvas, 3D WebGL (`Three.js 0.187.0`), and a CPython Starlette ASGI backend.
+The official public-facing website for **PyFront** (`pyfront-web==0.1.0a1`), implemented as a PyFront application. Its Python routes and UI components run in a self-hosted Pyodide Web Worker in the browser. The host-side `pf.App` runs on CPython with Starlette/Uvicorn, serving initial server-rendered HTML, runtime assets, and RPC handlers. The site exercises reactive UI, client-side routing, SVG, Canvas, WebGL, and server RPC.
+
+## PyFront Powers PyFront
+
+PyFront is the framework; this website is an application built with it. The browser-side Python client and the CPython ASGI host are separate parts of the site: the client handles routes and interactive UI in Pyodide, while the host renders initial HTML and serves local runtime assets and WebSocket RPC endpoints. The website demonstrates the public alpha in use; it does not imply that PyFront is production-ready.
+
+The [website source](https://github.com/pyfront/website) is available separately from the [PyFront framework and documentation](https://github.com/pyfront/pyfront).
 
 **PyFront is now available on PyPI as an experimental public alpha.** Install it with:
 

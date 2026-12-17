@@ -157,7 +157,9 @@ GETTING_STARTED_SECTIONS: list[dict[str, object]] = [
         },
         "body": (
             "Start quickly with **Option A (single-file `app.py`)** for prototypes or internal calculators, and grow seamlessly into **Option B (modular `client/` tree)** "
-            "once your site adds multiple pages, shared UI components, and theme tokens—like this official website itself."
+            "once your site adds multiple pages, shared UI components, and theme tokens—like this official website itself. "
+            "The website's Python route and component modules run in a self-hosted Pyodide Web Worker; its host-side CPython `pf.App` and Starlette/Uvicorn app serve initial server-rendered HTML, runtime assets, and RPC handlers. "
+            "It demonstrates the framework's public alpha and is not a production-readiness claim."
         ),
         "subsections": [
             {

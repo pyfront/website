@@ -1,4 +1,4 @@
-"""Official PyFront homepage (`/`) — Eight alternating monochrome editorial chapters."""
+"""Official PyFront homepage (`/`) — Nine alternating monochrome editorial chapters."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from components.code_block import CodeBlock, Terminal
 from components.diagrams import ArchitectureDiagram, PipelineLine
 from components.primitives import (
     AsymmetricRow,
+    BuiltWithPyFrontBadge,
     ChapterSection,
     ExternalLink,
     HairlineTable,
@@ -274,6 +275,7 @@ def _chapter_01_statement() -> pf.VNode:
                 test_id="hero-docs-cta",
             ),
             ExternalLink("GitHub", href=GITHUB_URL, test_id="hero-github-cta"),
+            BuiltWithPyFrontBadge(href=GITHUB_URL, test_id="hero-built-with-pyfront"),
             TextLink("Open Playground", to="/playground", test_id="hero-playground-cta"),
             gap="md",
             align="center",
@@ -830,6 +832,77 @@ def _chapter_07_dx() -> pf.VNode:
     )
 
 
+def _chapter_08_self_hosting() -> pf.VNode:
+    architecture_rows = [
+        {
+            "layer": "Browser application",
+            "implementation": "Python routes, components, reactive UI, and client-side navigation in a self-hosted Pyodide Web Worker.",
+        },
+        {
+            "layer": "Host application",
+            "implementation": "CPython `pf.App` with Starlette/Uvicorn serves initial HTML, runtime assets, and WebSocket RPC handlers.",
+        },
+        {
+            "layer": "Interactive examples",
+            "implementation": "Reactive demos, SVG, 2D Canvas, lazy Three.js WebGL, server RPC, and streamed updates.",
+        },
+    ]
+
+    return ChapterSection(
+        AsymmetricRow(
+            pf.Column(
+                pf.Heading(
+                    "PyFront Powers PyFront",
+                    level=2,
+                    style=lambda: type_style("h2", {"max-width": "18ch"}),
+                ),
+                pf.Text(
+                    "PyFront isn't just a framework we describe. It's the framework behind this website. "
+                    "The site's routes and UI are Python modules that run in the browser's self-hosted "
+                    "Pyodide Web Worker.",
+                    style=lambda: type_style("body", {"color": COLORS["fg_muted"], "max-width": "52ch"}),
+                ),
+                pf.Text(
+                    "On the host, a CPython PyFront app serves the initial server-rendered HTML, local "
+                    "runtime assets, and RPC handlers. Browser and host code run in separate environments. "
+                    "This is a real-world example of the public alpha, not a claim that the framework is "
+                    "production-ready.",
+                    style=lambda: type_style("body", {"color": COLORS["fg_muted"], "max-width": "52ch"}),
+                ),
+                pf.Row(
+                    ExternalLink(
+                        "Website source",
+                        href="https://github.com/pyfront/website",
+                        test_id="home-built-source",
+                    ),
+                    ExternalLink(
+                        "Framework documentation",
+                        href="https://github.com/pyfront/pyfront/tree/main/docs",
+                        test_id="home-built-docs",
+                    ),
+                    gap="md",
+                    align="center",
+                    wrap=True,
+                ),
+                gap="md",
+                align="stretch",
+            ),
+            HairlineTable(
+                [("layer", "LAYER"), ("implementation", "USED ON THIS SITE")],
+                rows=architecture_rows,
+                test_id="home-built-architecture",
+            ),
+            split="5/7",
+            collapse_below="md",
+            gap=SPACE[48],
+        ),
+        number="08",
+        label="SELF-HOSTING",
+        alt_bg=True,
+        test_id="home-chapter-08",
+    )
+
+
 def _chapter_08_invitation() -> pf.VNode:
     def _link_row(num: str, label: str, sub: str, node: pf.VNode) -> pf.VNode:
         return pf.Row(
@@ -882,15 +955,15 @@ def _chapter_08_invitation() -> pf.VNode:
             gap="lg",
             align="stretch",
         ),
-        number="08",
+        number="09",
         label="INVITATION",
         alt_bg=True,
-        test_id="home-chapter-08",
+        test_id="home-chapter-09",
     )
 
 
 def home_page() -> pf.VNode:
-    """Render all 8 alternating Monochrome Cinematic Engineering chapters on `/`."""
+    """Render all 9 alternating Monochrome Cinematic Engineering chapters on `/`."""
     return AppShell(
         _release_announcement(),
         _chapter_01_statement(),
@@ -900,6 +973,7 @@ def home_page() -> pf.VNode:
         _chapter_05_experience(),
         _chapter_06_capabilities(),
         _chapter_07_dx(),
+        _chapter_08_self_hosting(),
         _chapter_08_invitation(),
         route_path="/",
         page_title="PyFront",

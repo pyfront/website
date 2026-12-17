@@ -438,7 +438,26 @@ def Footer() -> pf.VNode:
         _footer_col(
             "COLOPHON",
             [
-                pf.Text("Built with PyFront 0.1.0a1 · Python in your browser.", style={"color": COLORS["fg_muted"], "font-size": "14px", "margin": "0"}),
+                pf.Row(
+                    pf.Text("Built with ", style={"color": COLORS["fg_muted"], "font-size": "14px", "margin": "0"}),
+                    ExternalLink(
+                        "PyFront",
+                        href=GITHUB_URL,
+                        arrow=False,
+                        style={
+                            "color": COLORS["fg_body"],
+                            "font-size": "14px",
+                            "font-weight": "500",
+                            "min-height": "24px",
+                            "text-decoration": "underline",
+                        },
+                        test_id="footer-built-with-pyfront",
+                    ),
+                    pf.Text(" · Python-native web development", style={"color": COLORS["fg_muted"], "font-size": "14px", "margin": "0"}),
+                    gap="none",
+                    align="center",
+                    wrap=True,
+                ),
                 pf.Text("Pyodide 314.0.8 · Three.js 0.187.0", style={"font-family": FONTS["mono"], "font-size": "12px", "color": COLORS["fg_subtle"], "margin": "4px 0 0 0"}),
                 pf.Text("Alpha software — APIs may change.", style={"font-family": FONTS["mono"], "font-size": "12px", "color": COLORS["fg_subtle"], "margin": "0"}),
                 StatusDot("ok", label="Single Worker Active"),

@@ -282,6 +282,34 @@ def ExternalLink(
     )
 
 
+def BuiltWithPyFrontBadge(*, href: str, test_id: str | None = None) -> pf.VNode:
+    """Compact framework attribution link styled with the shared monochrome tokens."""
+    return pf.VNode(
+        type="Link",
+        props={
+            "href": href,
+            "class_name": "pf-ext-link",
+            "style": {"display": "inline-flex", "text-decoration": "none"},
+            "test_id": test_id,
+        },
+        children=(
+            pf.Badge(
+                "Built with PyFront",
+                variant="neutral",
+                style={
+                    "border-radius": "2px",
+                    "font-family": FONTS["display"],
+                    "font-size": "13px",
+                    "font-weight": "500",
+                    "min-height": "36px",
+                    "padding": f"0 {SPACE[12]}",
+                    "white-space": "nowrap",
+                },
+            ),
+        ),
+    )
+
+
 def InstallCommand(command: str, *, copy_text_override: str | None = None, test_id: str = "install-cmd") -> pf.VNode:
     """Hairline mono command strip with `COPY` / `COPIED` button + live region."""
     copied = pf.state(False)
